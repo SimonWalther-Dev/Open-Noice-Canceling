@@ -2,92 +2,83 @@
 
 **Free, open-source, real-time noise cancellation for everyone.**
 
-Open Noice Canceling aims to make clear microphone audio accessible to everyone. The project is focused on reducing unwanted background noise during calls, gaming, streaming, meetings, and recordings — without expensive subscriptions or relying on cloud processing.
+Open Noice Canceling aims to make clear microphone audio accessible to everyone. It reduces unwanted background noise locally during calls, gaming, streaming, meetings, and recordings — without subscriptions or cloud processing.
 
-> **Project status:** Early development. A first experimental Windows-oriented audio prototype is now in the repository. It is not yet a finished desktop app or a virtual microphone.
+> **Project status:** Early development. The first Windows desktop interface and experimental audio-processing engine are now available in the repository. This is not yet a production-ready virtual microphone.
 
-## Our vision
+## Desktop interface
 
-Good microphone quality should not depend on expensive hardware or paid software. Open Noice Canceling is being built as a free, privacy-friendly tool that helps people communicate clearly.
+The application is built with Rust and egui. It includes:
 
-## Current prototype
+- A desktop dashboard to start and stop the experimental audio-processing engine.
+- Settings with dark and light appearance.
+- Nine interface languages: English, German, Spanish, French, Italian, Dutch, Polish, Portuguese, and Turkish.
+- A donation menu with PayPal and Ko-fi links.
+- Local audio processing; microphone audio is not sent to a cloud service.
 
-The first prototype is written in Rust and connects the default microphone to the default audio output:
+## Current audio prototype
 
 - Audio input/output through [CPAL](https://github.com/RustAudio/cpal).
 - Noise suppression through [nnnoiseless](https://github.com/jneem/nnnoiseless), a Rust implementation derived from RNNoise.
-- Local processing; microphone audio is not sent to a cloud service by this prototype.
+- Uses the system's default microphone and output device.
+- Currently requires both devices to expose 48 kHz f32 audio.
 
-**Current limitations:** The prototype currently requires 48 kHz audio and f32 input/output formats. It uses the system's default devices, has no graphical interface, and does not provide a virtual microphone. It is an engineering test, not a production-ready real-time audio driver. Use headphones while testing to avoid audio feedback.
+**Limitations:** Device selection, sample-rate conversion, configurable suppression strength, and virtual microphone output are not implemented yet. This is an experimental audio pipeline, not a finished audio driver. Use headphones while testing to avoid feedback.
 
-### Run it on Windows
+## Download for Windows
 
-1. Install the Rust toolchain from [rustup.rs](https://rustup.rs/).
-2. Clone this repository.
-3. Open a terminal in the repository folder.
-4. Run:
+A Windows x64 executable is built automatically by GitHub Actions:
+
+1. Open the [Actions page](https://github.com/SimonWalther-Dev/Open-Noice-Canceling/actions).
+2. Select the latest successful **Windows Build** run.
+3. Download the `Open-Noice-Canceling-Windows-x64` artifact.
+4. Extract the ZIP and start `open-noice-canceling.exe`.
+
+Artifacts are currently retained for 30 days. Tagged releases will be added later.
+
+## Run from source
+
+Install the stable Rust toolchain from [rustup.rs](https://rustup.rs/), clone the repository, then run:
 
 ```powershell
 cargo run --release
 ```
 
-The prototype uses the default Windows microphone and playback device. Set both devices to 48 kHz in Windows sound settings if the program reports a sample-rate mismatch.
-
-## Goals
-
-- **Free and open source** — available to everyone under the MIT License.
-- **Real-time processing** — reduce background noise while speaking.
-- **Privacy first** — local audio processing, without sending microphone audio to a server.
-- **Lightweight** — keep CPU and memory usage as low as reasonably possible.
-- **Easy to use** — a clear interface with sensible defaults.
-- **Cross-platform** — work towards support for Windows, Linux, and macOS.
-
-## Planned features
-
-- Background noise reduction.
-- Reduction of common sounds such as fans, keyboard clicks, and room noise.
-- Adjustable noise suppression strength.
-- Microphone input selection.
-- Processed microphone output, with virtual microphone support as a long-term goal.
-- Simple audio level and processing indicators.
-- Multiple languages.
-
-The exact feature set will evolve as the project is tested and developed.
+On Windows, the application uses the default system microphone and output device. If startup reports an unsupported audio format, set both devices to 48 kHz and a format supported by the current prototype.
 
 ## Roadmap
 
-The project will be developed in small, testable steps:
-
-- [x] Choose the initial audio-processing approach.
-- [ ] Build and validate a minimal real-time audio-processing prototype.
-- [ ] Add microphone and output device selection.
-- [ ] Add sample-rate conversion and broader device format support.
-- [ ] Add adjustable noise suppression.
-- [ ] Create a simple desktop interface.
-- [ ] Provide a usable virtual microphone output.
-- [ ] Add packaging and installation instructions.
-- [ ] Expand platform support: Linux, then macOS.
-- [ ] Improve performance and audio quality through testing.
-
-## Architecture
-
-See [docs/architecture.md](docs/architecture.md) for the initial design and platform strategy.
-
-The audio-processing core is intended to remain separate from platform-specific device handling so Linux and macOS support can be added without rewriting the noise-suppression logic.
+- [x] Initial Rust audio-processing prototype using RNNoise
+- [x] Desktop dashboard
+- [x] Start/stop controls for the experimental audio engine
+- [x] Dark and light themes
+- [x] Nine interface languages
+- [x] Donation menu
+- [x] Automated Windows x64 build
+- [ ] Microphone and output device selection
+- [ ] Sample-rate conversion and broader device format support
+- [ ] Adjustable noise suppression strength
+- [ ] More robust, low-latency audio buffering
+- [ ] Virtual microphone output
+- [ ] Linux support, then macOS support
+- [ ] Installers and signed releases
 
 ## Privacy
 
-Microphone audio is sensitive. The current prototype processes audio locally on the user's device. Any future feature that would transmit audio or other sensitive data must be clearly documented.
+Microphone audio is processed locally on the user's device. The application does not require an account and does not upload microphone audio. Any future feature that transmits audio or other sensitive data must be clearly documented.
 
 ## Contributing
 
-Contributions, bug reports, ideas, and testing feedback are welcome.
+Contributions, bug reports, ideas, and testing feedback are welcome. Please include your operating system, microphone model, and steps to reproduce audio issues when reporting bugs.
 
-- Open an issue to report a problem or suggest an improvement.
-- Include your operating system, microphone model, and steps to reproduce audio issues when reporting bugs.
-- Pull requests should focus on one change and include a clear explanation.
+## Support the project
 
-Please be respectful and constructive when interacting with other contributors.
+Open Noice Canceling is free and open source. If the project is useful to you, you can optionally support development:
+
+- [Donate with PayPal](https://www.paypal.me/SimonWaltherDev)
+- [Support on Ko-fi](https://ko-fi.com/simonwaltherdev)
+
+Donations are optional. The application will remain free.
 
 ## License
 
