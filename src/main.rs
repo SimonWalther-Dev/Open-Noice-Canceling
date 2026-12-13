@@ -199,7 +199,7 @@ impl eframe::App for App {
             if ui.button(format!("♡  {}", self.t("Donate", "Spenden"))).clicked() { self.show_donate = true; }
             ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
                 ui.hyperlink_to("GitHub ↗", GITHUB_URL);
-                ui.label(egui::RichText::new("v0.1.0 • Early development").size(10.0).color(egui::Color32::GRAY));
+                ui.label(egui::RichText::new("v0.2.0 • Early development").size(10.0).color(egui::Color32::GRAY));
             });
         });
 
@@ -321,10 +321,12 @@ impl eframe::App for App {
                             });
                     });
                     ui.add_space(12.0);
+                    let visualizer_label = self.t("Show animated microphone visualizer", "Animierten Mikrofon-Visualizer anzeigen");
+                    let motion_label = self.t("Reduce motion", "Animationen reduzieren");
                     egui::Frame::group(ui.style()).show(ui, |ui| {
                         ui.label(egui::RichText::new(self.t("Interface", "Oberfläche")).strong());
-                        ui.checkbox(&mut self.show_visualizer, self.t("Show animated microphone visualizer", "Animierten Mikrofon-Visualizer anzeigen"));
-                        ui.checkbox(&mut self.reduce_motion, self.t("Reduce motion", "Animationen reduzieren"));
+                        ui.checkbox(&mut self.show_visualizer, visualizer_label);
+                        ui.checkbox(&mut self.reduce_motion, motion_label);
                     });
                     ui.add_space(12.0);
                     egui::Frame::group(ui.style()).show(ui, |ui| {
