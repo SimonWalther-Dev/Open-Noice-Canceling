@@ -3,7 +3,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 use std::sync::{mpsc, Arc, Mutex};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
+use std::sync::atomic::{AtomicU32, Ordering};
 
 const SAMPLE_RATE: u32 = 48_000;
 const FRAME_SIZE: usize = nnnoiseless::DenoiseState::FRAME_SIZE;
@@ -45,6 +46,10 @@ struct App {
     audio: Option<AudioEngine>,
     status: String,
     error: Option<String>,
+    input_level: Arc<AtomicU32>,
+    session_started: Option<Instant>,
+    show_visualizer: bool,
+    reduce_motion: bool,
 }
 
 impl App {
@@ -55,6 +60,8 @@ impl App {
         let mut app = Self {
             settings, page: Page::Dashboard, show_donate: false, audio: None,
             status: String::new(), error: None,
+            input_level: Arc::new(AtomicU32::new(0.0_f32.to_bits())),
+            session_started: None, show_visualizer: true, reduce_motion: false,
         };
         app.status = app.t("Ready — audio processing is stopped.", "Bereit — Audioverarbeitung ist ausgeschaltet.");
         app.apply_theme(&cc.egui_ctx);
@@ -133,8 +140,9 @@ impl App {
         if self.audio.is_some() { return; }
         let (stop_tx, stop_rx) = mpsc::channel();
         let (event_tx, event_rx) = mpsc::channel();
+        let meter = Arc::clone(&self.input_level);
         thread::spawn(move || {
-            if let Err(e) = run_audio(stop_rx, event_tx.clone()) {
+            if let Err(e) = run_audio(stop_rx, event_tx.clone(), meter) {
                 let _ = event_tx.send(format!("Audio error: {e}"));
             }
         });
@@ -145,6 +153,8 @@ impl App {
 
     fn stop_audio(&mut self) {
         if let Some(engine) = self.audio.take() { let _ = engine.stop.send(()); }
+        self.session_started = None;
+        self.input_level.store(0.0_f32.to_bits(), Ordering::Relaxed);
         self.status = self.t("Audio processing stopped.", "Audioverarbeitung gestoppt.");
     }
 }
@@ -155,9 +165,14 @@ impl eframe::App for App {
     }
 
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        let space_pressed = ctx.input(|i| i.key_pressed(egui::Key::Space));
+        if space_pressed && !ctx.wants_keyboard_input() {
+            if self.audio.is_some() { self.stop_audio(); } else { self.start_audio(); }
+        }
         if let Some(engine) = &self.audio {
             if let Ok(message) = engine.events.try_recv() {
                 if message.starts_with("RUNNING") {
+                    self.session_started = Some(Instant::now());
                     self.status = self.t("Audio processing is running locally.", "Audioverarbeitung läuft lokal.");
                 } else {
                     self.error = Some(message.clone());
@@ -227,6 +242,45 @@ impl eframe::App for App {
                             ui.label(egui::RichText::new("48 kHz • f32 (prototype requirement)").color(egui::Color32::GRAY).small());
                         });
                     });
+                    ui.add_space(16.0);
+                    let level = f32::from_bits(self.input_level.load(Ordering::Relaxed)).clamp(0.0, 1.0);
+                    egui::Frame::group(ui.style()).show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.label(egui::RichText::new(self.t("Live microphone", "Live-Mikrofon")).strong().size(16.0));
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                let active = self.audio.is_some();
+                                let color = if active { egui::Color32::from_rgb(90, 205, 135) } else { egui::Color32::GRAY };
+                                ui.label(egui::RichText::new(if active { "● LIVE" } else { "● IDLE" }).color(color).strong().small());
+                            });
+                        });
+                        ui.add_space(8.0);
+                        ui.horizontal(|ui| {
+                            ui.label(self.t("Input level", "Eingangspegel"));
+                            ui.add(egui::ProgressBar::new(level).desired_width(ui.available_width()).show_percentage());
+                        });
+                        if self.show_visualizer {
+                            let desired = egui::vec2(ui.available_width(), 58.0);
+                            let (rect, _) = ui.allocate_exact_size(desired, egui::Sense::hover());
+                            let painter = ui.painter_at(rect);
+                            let time = ctx.input(|i| i.time) as f32;
+                            let bars = 48;
+                            let gap = 3.0;
+                            let bar_width = (rect.width() - gap * (bars - 1) as f32) / bars as f32;
+                            for i in 0..bars {
+                                let phase = i as f32 * 0.31 + time * if self.reduce_motion { 0.0 } else { 3.2 };
+                                let envelope = (phase.sin().abs() * 0.55 + 0.18) * level;
+                                let height = (4.0 + envelope * rect.height()).min(rect.height());
+                                let x = rect.left() + i as f32 * (bar_width + gap);
+                                let bar = egui::Rect::from_min_size(egui::pos2(x, rect.center().y - height * 0.5), egui::vec2(bar_width, height));
+                                let color = egui::Color32::from_rgb(235, (145.0 + envelope * 65.0) as u8, 55);
+                                painter.rect_filled(bar, 2.0, color);
+                            }
+                        }
+                        if let Some(started) = self.session_started {
+                            let elapsed = started.elapsed().as_secs();
+                            ui.label(egui::RichText::new(format!("{}: {:02}:{:02}", self.t("Session", "Sitzung"), elapsed / 60, elapsed % 60)).small().color(egui::Color32::GRAY));
+                        }
+                    });
                     ui.add_space(18.0);
                     ui.label(egui::RichText::new(self.t("Prototype notice", "Hinweis zum Prototyp")).strong());
                     ui.label(self.t(
@@ -265,6 +319,12 @@ impl eframe::App for App {
                                     (Language::Polish, "Polski"), (Language::Portuguese, "Português"), (Language::Turkish, "Türkçe")
                                 ] { ui.selectable_value(&mut self.settings.language, lang, name); }
                             });
+                    });
+                    ui.add_space(12.0);
+                    egui::Frame::group(ui.style()).show(ui, |ui| {
+                        ui.label(egui::RichText::new(self.t("Interface", "Oberfläche")).strong());
+                        ui.checkbox(&mut self.show_visualizer, self.t("Show animated microphone visualizer", "Animierten Mikrofon-Visualizer anzeigen"));
+                        ui.checkbox(&mut self.reduce_motion, self.t("Reduce motion", "Animationen reduzieren"));
                     });
                     ui.add_space(12.0);
                     egui::Frame::group(ui.style()).show(ui, |ui| {
@@ -314,7 +374,7 @@ impl eframe::App for App {
     }
 }
 
-fn run_audio(stop: mpsc::Receiver<()>, events: mpsc::Sender<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+fn run_audio(stop: mpsc::Receiver<()>, events: mpsc::Sender<String>, input_level: Arc<AtomicU32>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
     let host = cpal::default_host();
     let input_device = host.default_input_device().ok_or("No default microphone found")?;
@@ -345,6 +405,7 @@ fn run_audio(stop: mpsc::Receiver<()>, events: mpsc::Sender<String>) -> Result<(
     }, |e| eprintln!("Output stream error: {e}"), None)?;
 
     let in_queue = Arc::clone(&queue);
+    let meter = Arc::clone(&input_level);
     let mut denoiser = nnnoiseless::DenoiseState::new();
     let mut frame = [0.0_f32; FRAME_SIZE];
     let mut denoised = [0.0_f32; FRAME_SIZE];
@@ -353,6 +414,7 @@ fn run_audio(stop: mpsc::Receiver<()>, events: mpsc::Sender<String>) -> Result<(
     let input_stream = input_device.build_input_stream(&input_config, move |input: &[f32], _| {
         for samples in input.chunks(input_channels) {
             let mono = samples.iter().copied().sum::<f32>() / input_channels as f32;
+            meter.store(mono.abs().min(1.0).to_bits(), Ordering::Relaxed);
             frame[pos] = mono * i16::MAX as f32;
             pos += 1;
             if pos == FRAME_SIZE {
@@ -373,6 +435,7 @@ fn run_audio(stop: mpsc::Receiver<()>, events: mpsc::Sender<String>) -> Result<(
     loop {
         if stop.recv_timeout(Duration::from_millis(100)).is_ok() { break; }
     }
+    input_level.store(0.0_f32.to_bits(), Ordering::Relaxed);
     drop(input_stream);
     drop(output_stream);
     Ok(())
