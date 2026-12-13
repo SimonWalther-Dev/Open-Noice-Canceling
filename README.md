@@ -10,6 +10,9 @@ Open Noice Canceling aims to make clear microphone audio accessible to everyone.
 
 The application is built with Rust and egui. It includes:
 
+- A refreshed desktop dashboard with a live microphone input meter and animated audio visualizer.
+- Session timer and a Space-key shortcut to start or stop processing.
+- Visualizer toggle and reduced-motion setting.
 - A desktop dashboard to start and stop the experimental audio-processing engine.
 - Settings with dark and light appearance.
 - Nine interface languages: English, German, Spanish, French, Italian, Dutch, Polish, Portuguese, and Turkish.
@@ -51,6 +54,9 @@ On Windows, the application uses the default system microphone and output device
 - [x] Initial Rust audio-processing prototype using RNNoise
 - [x] Desktop dashboard
 - [x] Start/stop controls for the experimental audio engine
+- [x] Live microphone input-level meter and animated visualizer
+- [x] Session timer and Space-key start/stop shortcut
+- [x] Visualizer toggle and reduced-motion option
 - [x] Dark and light themes
 - [x] Nine interface languages
 - [x] Donation menu
