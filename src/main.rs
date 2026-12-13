@@ -276,15 +276,38 @@ impl eframe::App for App {
         });
 
         if self.show_donate {
-            egui::Window::new(self.t("Support the project", "Projekt unterstützen"))
-                .collapsible(false).resizable(false).open(&mut self.show_donate).show(ctx, |ui| {
-                    ui.label(self.t("Open Noice Canceling is free and open source. Donations help with development and testing.", "Open Noice Canceling ist kostenlos und Open Source. Spenden helfen bei Entwicklung und Tests."));
+            // Resolve translated strings before mutably borrowing the window's open flag.
+            let donate_title = self.t("Support the project", "Projekt unterstützen");
+            let donate_description = self.t(
+                "Open Noice Canceling is free and open source. Donations help with development and testing.",
+                "Open Noice Canceling ist kostenlos und Open Source. Spenden helfen bei Entwicklung und Tests."
+            );
+            let source_label = self.t("View source code", "Quellcode ansehen");
+            let donate_footer = self.t(
+                "Donations are optional. The app remains free.",
+                "Spenden sind freiwillig. Die App bleibt kostenlos."
+            );
+
+            egui::Window::new(donate_title)
+                .collapsible(false)
+                .resizable(false)
+                .open(&mut self.show_donate)
+                .show(ctx, |ui| {
+                    ui.label(donate_description);
                     ui.add_space(12.0);
-                    if ui.button("PayPal ↗").clicked() { let _ = open::that(PAYPAL_URL); }
-                    if ui.button("Ko-fi ↗").clicked() { let _ = open::that(KOFI_URL); }
+                    if ui.button("PayPal ↗").clicked() {
+                        let _ = open::that(PAYPAL_URL);
+                    }
+                    if ui.button("Ko-fi ↗").clicked() {
+                        let _ = open::that(KOFI_URL);
+                    }
                     ui.add_space(8.0);
-                    ui.hyperlink_to(self.t("View source code", "Quellcode ansehen"), GITHUB_URL);
-                    ui.label(egui::RichText::new(self.t("Donations are optional. The app remains free.", "Spenden sind freiwillig. Die App bleibt kostenlos.")).small().color(egui::Color32::GRAY));
+                    ui.hyperlink_to(source_label, GITHUB_URL);
+                    ui.label(
+                        egui::RichText::new(donate_footer)
+                            .small()
+                            .color(egui::Color32::GRAY)
+                    );
                 });
         }
         ctx.request_repaint_after(Duration::from_millis(100));
