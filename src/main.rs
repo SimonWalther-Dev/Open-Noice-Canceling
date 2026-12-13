@@ -58,6 +58,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         MAX_BUFFER_SAMPLES,
     )));
     let output_queue = Arc::clone(&processed_audio);
+    let output_channels = output_config.channels as usize;
 
     let output_stream = output_device.build_output_stream(
         &output_config,
@@ -67,8 +68,9 @@ fn main() -> Result<(), Box<dyn Error>> {
                 return;
             };
 
-            for sample in output.iter_mut() {
-                *sample = queue.pop_front().unwrap_or(0.0);
+            for output_frame in output.chunks_mut(output_channels) {
+                let mono_sample = queue.pop_front().unwrap_or(0.0);
+                output_frame.fill(mono_sample);
             }
         },
         |error| eprintln!("Output stream error: {error}"),
