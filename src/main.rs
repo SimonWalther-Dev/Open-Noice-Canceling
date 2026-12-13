@@ -2,7 +2,6 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use nnnoiseless::DenoiseState;
 use std::collections::VecDeque;
 use std::error::Error;
-use std::io;
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
@@ -77,20 +76,44 @@ fn main() -> Result<(), Box<dyn Error>> {
     )?;
 
     let input_queue = Arc::clone(&processed_audio);
+    let mut denoiser = DenoiseState::new();
+    let mut frame = [0.0_f32; FRAME_SIZE];
+    let mut denoised = [0.0_f32; FRAME_SIZE];
+    let mut frame_position = 0;
+    let mut discard_first_frame = true;
+
     let input_stream = input_device.build_input_stream(
         &input_config,
         move |input: &[f32], _| {
-            let mut denoiser = DenoiseState::new();
-            let mut frame = [0.0_f32; FRAME_SIZE];
-            let mut denoised = [0.0_f32; FRAME_SIZE];
-            let mut frame_position = 0;
-            let mut discard_first_frame = true;
+            for samples in input.chunks(input_channels) {
+                let mono_sample =
+                    samples.iter().copied().sum::<f32>() / input_channels as f32;
 
-            // This callback is rebuilt only if the audio stream is restarted.
-            // Keep the denoiser state outside the sample loop so it remains continuous.
-            let _ = (&mut denoiser, &mut frame, &mut denoised, &mut frame_position, &mut discard_first_frame);
-            let _ = input;
-            let _ = &input_queue;
+                // RNNoise expects f32 values scaled like signed 16-bit PCM.
+                frame[frame_position] = mono_sample * i16::MAX as f32;
+                frame_position += 1;
+
+                if frame_position == FRAME_SIZE {
+                    denoiser.process_frame(&mut denoised, &frame);
+                    frame_position = 0;
+
+                    // RNNoise's first frame can contain fade-in artifacts.
+                    if discard_first_frame {
+                        discard_first_frame = false;
+                        continue;
+                    }
+
+                    if let Ok(mut queue) = input_queue.try_lock() {
+                        while queue.len() + FRAME_SIZE > MAX_BUFFER_SAMPLES {
+                            queue.pop_front();
+                        }
+
+                        for sample in denoised {
+                            queue.push_back(sample / i16::MAX as f32);
+                        }
+                    }
+                }
+            }
         },
         |error| eprintln!("Input stream error: {error}"),
         None,
@@ -107,8 +130,4 @@ fn main() -> Result<(), Box<dyn Error>> {
     loop {
         thread::sleep(Duration::from_secs(1));
     }
-}
-
-fn _io_error(message: &str) -> io::Error {
-    io::Error::new(io::ErrorKind::Other, message.to_owned())
 }
