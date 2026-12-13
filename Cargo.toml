@@ -8,6 +8,6 @@ license = "MIT"
 [dependencies]
 cpal = "0.15.3"
 nnnoiseless = "0.5.2"
-eframe = { version = "0.31", default-features = false, features = ["default_fonts", "glow", "x11", "wayland"] }
+eframe = { version = "0.31", default-features = false, features = ["default_fonts", "glow", "x11", "wayland", "persistence"] }
 serde = { version = "1", features = ["derive"] }
 open = "5.3"
