@@ -1,0 +1,10 @@
+[package]
+name = "open-noice-canceling"
+version = "0.1.0"
+edition = "2021"
+description = "Free, local, real-time noise suppression."
+license = "MIT"
+
+[dependencies]
+cpal = "0.15.3"
+nnnoiseless = "0.5.2"
