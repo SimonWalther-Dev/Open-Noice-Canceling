@@ -4,7 +4,7 @@
 
 Open Noice Canceling aims to make clear microphone audio accessible to everyone. It reduces unwanted background noise locally during calls, gaming, streaming, meetings, and recordings — without subscriptions or cloud processing.
 
-> **Project status:** Early development. The first Windows desktop interface and experimental audio-processing engine are now available in the repository. This is not yet a production-ready virtual microphone.
+> **Project status:** Early development. The desktop app and experimental audio-processing engine are being prepared for Windows, Linux, and macOS. Cross-platform CI builds have been added; each platform still needs successful build and real-device testing. This is not yet a production-ready virtual microphone.
 
 ## Desktop interface
 
@@ -28,26 +28,43 @@ The application is built with Rust and egui. It includes:
 
 **Limitations:** Device selection, sample-rate conversion, configurable suppression strength, and virtual microphone output are not implemented yet. This is an experimental audio pipeline, not a finished audio driver. Use headphones while testing to avoid feedback.
 
-## Download for Windows
+## Downloads and platform builds
 
-A Windows x64 executable is built automatically by GitHub Actions:
+GitHub Actions now builds separate packages for:
+
+- **Windows x64** — `Open-Noice-Canceling-Windows-x64.zip`
+- **Linux x64** — `Open-Noice-Canceling-Linux-x64.tar.gz`
+- **macOS Intel x64** — `Open-Noice-Canceling-macOS-Intel-x64.zip`
+
+To download a build:
 
 1. Open the [Actions page](https://github.com/SimonWalther-Dev/Open-Noice-Canceling/actions).
-2. Select the latest successful **Windows Build** run.
-3. Download the `Open-Noice-Canceling-Windows-x64` artifact.
-4. Extract the ZIP and start `open-noice-canceling.exe`.
+2. Select the latest successful **Cross-platform Builds** run.
+3. Download the artifact matching your operating system.
+4. Extract the archive and run the executable inside.
 
-Artifacts are currently retained for 30 days. Tagged releases will be added later.
+Artifacts are currently retained for 30 days. These are CI build packages, not signed installers. macOS and Linux still need testing on real devices before they can be considered fully supported. Tagged releases and installers will be added later.
 
 ## Run from source
 
 Install the stable Rust toolchain from [rustup.rs](https://rustup.rs/), clone the repository, then run:
 
-```powershell
+```sh
 cargo run --release
 ```
 
-On Windows, the application uses the default system microphone and output device. If startup reports an unsupported audio format, set both devices to 48 kHz and a format supported by the current prototype.
+### Linux build dependencies
+
+On Ubuntu/Debian, install the native audio and graphics development libraries before building:
+
+```sh
+sudo apt-get update
+sudo apt-get install -y pkg-config libasound2-dev libx11-dev libxkbcommon-dev libwayland-dev libgl1-mesa-dev
+```
+
+### Audio notes
+
+The current prototype uses the system's default microphone and output device. Both currently need to expose 48 kHz f32 audio. On macOS, grant microphone access to the terminal or app used to launch the program. If startup reports an unsupported audio format, change the device format where your operating system allows it.
 
 ## Roadmap
 
@@ -61,12 +78,14 @@ On Windows, the application uses the default system microphone and output device
 - [x] Nine interface languages
 - [x] Donation menu
 - [x] Automated Windows x64 build
+- [x] Linux x64 and macOS Intel x64 CI build targets added
+- [ ] Verify Linux and macOS builds and test on physical devices
 - [ ] Microphone and output device selection
 - [ ] Sample-rate conversion and broader device format support
 - [ ] Adjustable noise suppression strength
 - [ ] More robust, low-latency audio buffering
 - [ ] Virtual microphone output
-- [ ] Linux support, then macOS support
+- [ ] Native Linux/macOS audio testing and platform-specific packaging
 - [ ] Installers and signed releases
 
 ## Privacy
