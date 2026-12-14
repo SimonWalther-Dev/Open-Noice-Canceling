@@ -1,4 +1,4 @@
-name: Windows Build
+name: Cross-platform Builds
 
 on:
   push:
@@ -12,11 +12,31 @@ permissions:
 
 jobs:
   build:
-    name: Build Windows x64
-    runs-on: windows-latest
+    name: Build ${{ matrix.label }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: Windows x64
+            artifact: Open-Noice-Canceling-Windows-x64
+          - os: ubuntu-24.04
+            label: Linux x64
+            artifact: Open-Noice-Canceling-Linux-x64
+          - os: macos-15-intel
+            label: macOS Intel x64
+            artifact: Open-Noice-Canceling-macOS-Intel-x64
+    runs-on: ${{ matrix.os }}
+
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libasound2-dev libx11-dev libxkbcommon-dev libwayland-dev libgl1-mesa-dev
 
       - name: Install stable Rust
         uses: dtolnay/rust-toolchain@stable
@@ -24,19 +44,36 @@ jobs:
       - name: Build release executable
         run: cargo build --release
 
-      - name: Prepare downloadable package
+      - name: Prepare Windows package
+        if: runner.os == 'Windows'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path package | Out-Null
           Copy-Item target/release/open-noice-canceling.exe package/
           Copy-Item README.md package/
           Copy-Item LICENSE package/
-          Compress-Archive -Path package/* -DestinationPath Open-Noice-Canceling-Windows-x64.zip -Force
+          Compress-Archive -Path package/* -DestinationPath ${{ matrix.artifact }}.zip -Force
 
-      - name: Upload Windows executable
+      - name: Prepare Linux package
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p package
+          cp target/release/open-noice-canceling package/
+          cp README.md LICENSE package/
+          tar -czf ${{ matrix.artifact }}.tar.gz -C package .
+
+      - name: Prepare macOS package
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p package
+          cp target/release/open-noice-canceling package/
+          cp README.md LICENSE package/
+          ditto -c -k --sequesterRsrc --keepParent package ${{ matrix.artifact }}.zip
+
+      - name: Upload platform package
         uses: actions/upload-artifact@v4
         with:
-          name: Open-Noice-Canceling-Windows-x64
-          path: Open-Noice-Canceling-Windows-x64.zip
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.artifact }}.*
           if-no-files-found: error
           retention-days: 30
